@@ -2,6 +2,10 @@
 
 Aplicação web full-stack para cadastro e listagem de pacientes desenvolvida com **Node.js**, **Express** e **SQLite** (`node:sqlite`), com preenchimento automático de endereço via **ViaCEP**, validação algorítmica de **CPF** sem bibliotecas externas e prevenção de duplicidade.
 
+Aluno: Isaac Emanuel Pires de Almeida.  
+Matrícula: 23204708360026  
+Projeto: P02 - Ficha de Cadastro de Paciente com Endereço Automático
+
 ## Funcionalidades
 
 - **Formulário completo de paciente**:
@@ -180,3 +184,40 @@ campos.logradouro.focus();
 - Internet desligada: mensagem de falha e campos liberados.
 - CEP genérico de município pequeno: só os campos vazios liberados.
 - Alterar o CEP depois de uma consulta: endereço apagado e campos bloqueados de novo.
+
+## Limitações conhecidas
+
+- **Bloqueio dos campos de endereço só no navegador.** Logradouro, bairro,
+  cidade e UF são `readonly` no front-end, mas o back-end não confere se o
+  endereço enviado corresponde ao CEP. Quem editar o HTML pelo DevTools ou
+  chamar `POST /api/pacientes` diretamente pode gravar um endereço
+  incoerente.
+- **Endereço digitado manualmente não é verificado.** Quando o CEP não existe,
+  o ViaCEP está fora do ar ou o CEP é genérico, o endereço é aceito como o
+  usuário digitou, sem nenhuma checagem de existência.
+- **Sem timeout na consulta ao ViaCEP.** A chamada `fetch` é feita direto do
+  navegador e não tem limite de tempo. Com a conexão muito lenta, o campo
+  mostra "Buscando endereço..." até o navegador desistir. Só falhas
+  explícitas de rede ou HTTP liberam a digitação manual.
+- **Dependência de serviço externo.** O ViaCEP pode limitar requisições ou
+  mudar o formato da resposta. Não há cache nem plano alternativo (como outra
+  API de CEP).
+- **Validação de campos incompleta no servidor.** O back-end valida
+  obrigatoriedade, CPF, CEP (8 dígitos) e UF (2 letras). Não valida:
+  data de nascimento (pode ser futura ou muito antiga), formato do telefone,
+  tamanho mínimo do nome, nem se a UF é uma sigla de estado existente.
+- **Dados pessoais sem proteção adequada para produção.** CPF, telefone e
+  endereço ficam em texto puro no SQLite. Não há autenticação, controle de
+  acesso, criptografia, HTTPS, registro de consentimento nem política de
+  retenção, o que seria exigido pela LGPD.
+- **Funcionalidades de gestão ausentes.** Não há edição, exclusão, busca,
+  filtro nem paginação na lista de pacientes. Um cadastro com dado errado só
+  pode ser corrigido direto no banco.
+- **Cobertura de testes.** Os testes automatizados cobrem a validação de CPF e
+  a API (incluindo CPF duplicado). A lógica do formulário (consulta ao ViaCEP
+  e bloqueio e liberação dos campos de endereço) foi testada apenas
+  manualmente no navegador.
+- **Requisito de versão do Node.** O projeto usa o módulo nativo `node:sqlite`,
+  que exige Node.js 22.5 ou superior e ainda é considerado experimental.
+- **Banco local único.** O SQLite grava em arquivo (`data/pacientes.db`), sem
+  backup nem suporte a múltiplas instâncias do servidor.
