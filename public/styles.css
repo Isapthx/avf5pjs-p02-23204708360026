@@ -245,3 +245,18 @@ tbody tr:hover {
     grid-column: span 1;
   }
 }
+
+/* Campos de endereço bloqueados (preenchidos pelo CEP) */
+input[readonly] {
+  background: #f1f3f5;
+  color: #495057;
+  cursor: not-allowed;
+}
+
+/* Liberados para digitação manual (CEP não encontrado) */
+input.manual {
+  background: #fff;
+  color: inherit;
+  cursor: text;
+  border-color: #f0ad4e;
+}

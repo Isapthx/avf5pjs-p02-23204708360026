@@ -70,11 +70,22 @@
     return `${dia}/${mes}/${ano}`;
   }
 
+  const camposEndereco = [campos.logradouro, campos.bairro, campos.cidade, campos.uf];
+
   function limparCamposEnderecoAutomaticos() {
-    campos.logradouro.value = '';
-    campos.bairro.value = '';
-    campos.cidade.value = '';
-    campos.uf.value = '';
+    camposEndereco.forEach((c) => { c.value = ''; });
+  }
+
+  // Campos de endereço ficam bloqueados por padrão. Só são liberados para
+  // digitação manual quando o CEP não existe, quando o ViaCEP não responde
+  // ou quando o ViaCEP devolve o campo vazio (CEP genérico de cidade pequena).
+  // `liberar` pode ser true/false (todos) ou uma lista com os campos a liberar.
+  function definirEdicaoEndereco(liberar) {
+    camposEndereco.forEach((c) => {
+      const livre = Array.isArray(liberar) ? liberar.includes(c) : liberar;
+      c.readOnly = !livre;
+      c.classList.toggle('manual', livre);
+    });
   }
 
   campos.cpf.addEventListener('input', () => {
@@ -107,6 +118,9 @@
   campos.cep.addEventListener('input', () => {
     campos.cep.value = aplicarMascaraCep(campos.cep.value);
     definirStatus(cepStatus, '');
+    // CEP alterado: descarta endereço anterior e volta a bloquear a edição.
+    limparCamposEnderecoAutomaticos();
+    definirEdicaoEndereco(false);
   });
 
   campos.uf.addEventListener('input', () => {
@@ -138,7 +152,9 @@
 
       if (dados.erro === true || dados.erro === 'true' || dados.error === true) {
         limparCamposEnderecoAutomaticos();
-        definirStatus(cepStatus, 'CEP não encontrado. Apague e digite novamente.', 'erro');
+        definirEdicaoEndereco(true);
+        definirStatus(cepStatus, 'CEP não encontrado. Preencha o endereço manualmente.', 'erro');
+        campos.logradouro.focus();
         return;
       }
 
@@ -147,10 +163,26 @@
       campos.cidade.value = dados.localidade || '';
       campos.uf.value = (dados.uf || '').toUpperCase();
 
-      definirStatus(cepStatus, 'Endereço preenchido automaticamente.', 'sucesso');
-      campos.numero.focus();
+      // CEP genérico (cidade pequena): ViaCEP pode vir sem logradouro/bairro.
+      const vazios = camposEndereco.filter((c) => !c.value.trim());
+      definirEdicaoEndereco(vazios);
+
+      if (vazios.length > 0) {
+        definirStatus(
+          cepStatus,
+          'CEP genérico: preencha manualmente os campos de endereço em branco.',
+          'erro'
+        );
+        vazios[0].focus();
+      } else {
+        definirStatus(cepStatus, 'Endereço preenchido automaticamente.', 'sucesso');
+        campos.numero.focus();
+      }
     } catch (_err) {
-      definirStatus(cepStatus, 'Não foi possível consultar o CEP. Preencha manualmente.', 'erro');
+      limparCamposEnderecoAutomaticos();
+      definirEdicaoEndereco(true);
+      definirStatus(cepStatus, 'Não foi possível consultar o CEP. Preencha o endereço manualmente.', 'erro');
+      campos.logradouro.focus();
     }
   });
 
@@ -276,10 +308,12 @@
 
   form.addEventListener('reset', () => {
     ocultarAlerta();
+    definirEdicaoEndereco(false);
     campos.cpf.classList.remove('invalido');
     definirStatus(cpfStatus, '');
     definirStatus(cepStatus, '');
   });
 
+  definirEdicaoEndereco(false);
   carregarPacientes();
 })();
