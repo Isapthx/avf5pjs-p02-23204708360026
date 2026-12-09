@@ -86,3 +86,97 @@ Os testes de CPF cobrem, entre outros cenários:
     ├── cpf.test.js         # Testes unitários da validação de CPF
     └── pacientes.test.js   # Testes de integração da API e duplicidade
 ```
+
+## Minha contribuição manual
+
+Depois da implementação inicial gerada no Antigravity, fiz uma alteração no
+comportamento do preenchimento automático de endereço. Ela foi feita **fora do
+agente do Antigravity**, com apoio de um assistente de IA (Claude) para a escrita da seção de contribuição manual do README.md.
+
+### Problema
+
+Na versão inicial, os campos de endereço (logradouro, bairro, cidade e UF)
+podiam ser editados livremente, mesmo depois de preenchidos pelo ViaCEP. Isso
+permitia endereços incoerentes com o CEP informado, que é justamente o erro
+que o sistema deveria evitar.
+
+### O que alterei
+
+Os quatro campos agora são **somente leitura** e só são preenchidos pelo
+ViaCEP. Eles são liberados para digitação manual apenas nestes casos:
+
+| Situação | Comportamento |
+|---|---|
+| CEP com formato válido, mas inexistente (ViaCEP responde HTTP 200 com `{"erro": true}`) | Limpa os campos, mostra mensagem e libera os quatro campos |
+| Falha de rede ou ViaCEP fora do ar | Libera os quatro campos e orienta o preenchimento manual |
+| CEP genérico de cidade pequena (ViaCEP devolve logradouro ou bairro vazio) | Libera **somente** os campos que vieram vazios; os preenchidos continuam bloqueados |
+
+Além disso, ao alterar o CEP, clicar em "Limpar" ou salvar com sucesso, o
+endereço anterior é apagado e os campos voltam a ficar bloqueados.
+
+### Arquivos e trechos alterados
+
+**`public/index.html`**: atributo `readonly` nos quatro campos.
+
+```html
+<!-- antes -->
+<input id="logradouro" name="logradouro" type="text" placeholder="Rua, Avenida..." required />
+<!-- depois -->
+<input id="logradouro" name="logradouro" type="text" placeholder="Preenchido pelo CEP" readonly required />
+```
+
+**`public/app.js`**: nova função `definirEdicaoEndereco(liberar)`, que trava ou
+libera os campos (todos ou só uma lista deles).
+
+```js
+function definirEdicaoEndereco(liberar) {
+  camposEndereco.forEach((c) => {
+    const livre = Array.isArray(liberar) ? liberar.includes(c) : liberar;
+    c.readOnly = !livre;
+    c.classList.toggle('manual', livre);
+  });
+}
+```
+
+Tratamento do retorno `{"erro": true}` do ViaCEP:
+
+```js
+// antes
+limparCamposEnderecoAutomaticos();
+definirStatus(cepStatus, 'CEP não encontrado. Apague e digite novamente.', 'erro');
+return;
+
+// depois
+limparCamposEnderecoAutomaticos();
+definirEdicaoEndereco(true);
+definirStatus(cepStatus, 'CEP não encontrado. Preencha o endereço manualmente.', 'erro');
+campos.logradouro.focus();
+return;
+```
+
+Tratamento de CEP genérico (libera só os campos vazios):
+
+```js
+const vazios = camposEndereco.filter((c) => !c.value.trim());
+definirEdicaoEndereco(vazios);
+```
+
+Tratamento de falha de rede (bloco `catch`):
+
+```js
+limparCamposEnderecoAutomaticos();
+definirEdicaoEndereco(true);
+definirStatus(cepStatus, 'Não foi possível consultar o CEP. Preencha o endereço manualmente.', 'erro');
+campos.logradouro.focus();
+```
+
+**`public/styles.css`**: campo bloqueado com fundo cinza e cursor
+`not-allowed`; campo liberado com fundo branco e borda laranja.
+
+### Como testei
+
+- CEP válido (ex.: `26032-661`): campos preenchidos e bloqueados, foco em "Número".
+- CEP inexistente (`99999-999`): mensagem exibida e campos liberados.
+- Internet desligada: mensagem de falha e campos liberados.
+- CEP genérico de município pequeno: só os campos vazios liberados.
+- Alterar o CEP depois de uma consulta: endereço apagado e campos bloqueados de novo.
