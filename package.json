@@ -1,0 +1,13 @@
+{
+  "name": "cadastro-pacientes",
+  "version": "1.0.0",
+  "description": "Ficha de cadastro de pacientes com Express, SQLite, ViaCEP e validação pura de CPF",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
